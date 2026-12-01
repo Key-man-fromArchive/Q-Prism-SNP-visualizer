@@ -14,6 +14,10 @@ RUN npm run build
 # Stage 2: Python runtime
 FROM python:3.12-slim
 
+# The base image lags Debian security fixes (ASG audit 2026-12: libzstd1,
+# zlib1g, apt); rebuilding picks up whatever Debian has published since.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY requirements.txt .
