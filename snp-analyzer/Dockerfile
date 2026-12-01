@@ -17,7 +17,10 @@ FROM python:3.12-slim
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# The base image's pip carries published advisories (ASG monthly audit
+# 2026-12); upgrade it before it installs anything.
+RUN pip install --no-cache-dir --upgrade "pip>=26.2" \
+ && pip install --no-cache-dir -r requirements.txt
 
 COPY app/ ./app/
 
