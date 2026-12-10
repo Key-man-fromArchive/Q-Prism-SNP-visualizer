@@ -41,7 +41,8 @@ for n, cov in ((5, [[4.0, 1.5], [1.5, 1.0]]), (12, [[1.0, -0.8], [-0.8, 2.0]]), 
 # the stored points were rounded: recompute every expectation from the rounded values
 for e in ellipses:
     pts = np.array([[p["x"], p["y"]] for p in e["points"]])
-    m = pts.mean(axis=0); s = np.cov(pts.T, ddof=1)
+    m = pts.mean(axis=0)
+    s = np.cov(pts.T, ddof=1)
     d2 = np.einsum("ij,jk,ik->i", pts - m, np.linalg.inv(s), pts - m)
     e.update(center={"x": float(m[0]), "y": float(m[1])}, cov={"xx": float(s[0, 0]), "xy": float(s[0, 1]), "yy": float(s[1, 1])},
              mahalanobis2=[float(v) for v in d2], outside=[bool(v > e["k"] ** 2) for v in d2])

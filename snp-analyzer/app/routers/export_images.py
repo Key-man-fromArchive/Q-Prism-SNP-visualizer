@@ -11,7 +11,7 @@ from app.reporting.filenames import content_disposition
 from app.reporting.result_snapshot import ExportOptions, capture_result_snapshot
 from app.reporting.snapshot_images import build_scatter_zip
 from app.reporting.snapshot_presentation import marker_scope
-from app.routers.export_params import parse_marker_ids, parse_orientation
+from app.routers.export_params import parse_cluster_outline, parse_marker_ids, parse_orientation
 
 router = APIRouter()
 
@@ -27,12 +27,14 @@ def export_scatter_png_zip(
     result_revision: UUID | None = Query(default=None),
     marker_ids: str | None = Query(default=None),
     orientation: str | None = Query(default=None),
+    cluster_outline: str | None = Query(default=None),
 ):
     selected = parse_marker_ids(marker_ids)
     axes = parse_orientation(orientation)
+    outline = parse_cluster_outline(cluster_outline)
     snapshot = capture_result_snapshot(
         sid, current_user,
-        ExportOptions(result_revision, cycle, use_rox, background, cycle_mode, selected, axes),
+        ExportOptions(result_revision, cycle, use_rox, background, cycle_mode, selected, axes, outline),
     )
     return Response(
         build_scatter_zip(snapshot), media_type="application/zip",

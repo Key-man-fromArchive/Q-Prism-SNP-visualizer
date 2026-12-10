@@ -207,6 +207,7 @@ def figure_options(snapshot: ResultSnapshot, figure: ReportFigure,
         "x_label": axis_label(snapshot, "fam" if fam_on_x else "allele2", marker, labels),
         "y_label": axis_label(snapshot, "allele2" if fam_on_x else "fam", marker, labels),
         "orientation": snapshot.orientation,
+        "cluster_outline": snapshot.cluster_outline,
         "legend_names": {gt: display_genotype(gt, marker, labels) for gt in sorted(present)} if labels else {},
     }
 

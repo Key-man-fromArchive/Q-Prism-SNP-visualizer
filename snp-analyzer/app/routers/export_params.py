@@ -4,6 +4,7 @@ from fastapi import HTTPException
 MAX_MARKER_IDS = 200
 MAX_RAW_LENGTH = 4096
 ORIENTATIONS = ("fam_x", "allele2_x")
+CLUSTER_OUTLINES = ("off", "hull", "ellipse")
 
 
 def parse_orientation(raw: str | None) -> str:
@@ -12,6 +13,15 @@ def parse_orientation(raw: str | None) -> str:
         return "fam_x"
     if raw not in ORIENTATIONS:
         raise HTTPException(400, "orientation must be fam_x or allele2_x")
+    return raw
+
+
+def parse_cluster_outline(raw: str | None) -> str:
+    """Outline drawn around each call on exported figures; absent means ``off``."""
+    if raw is None:
+        return "off"
+    if raw not in CLUSTER_OUTLINES:
+        raise HTTPException(400, "cluster_outline must be off, hull or ellipse")
     return raw
 
 

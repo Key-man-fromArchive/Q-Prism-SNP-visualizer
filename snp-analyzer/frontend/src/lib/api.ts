@@ -1,4 +1,5 @@
 import type { ScatterOrientation } from '@/stores/settings-store';
+import type { ClusterOutlineMode } from '@/lib/cluster-outline';
 import { filenameFromDisposition, type DownloadedFile } from '@/lib/download-filename';
 import type {
   BackgroundMode,
@@ -88,8 +89,9 @@ function exportQuery(options: {
   markerIds?: readonly string[];
   includeTable?: boolean;
   orientation?: ScatterOrientation;
+  clusterOutline?: ClusterOutlineMode;
 }): string {
-  const { cycle, useRox, background, resultRevision, markerIds, includeTable, orientation } = options;
+  const { cycle, useRox, background, resultRevision, markerIds, includeTable, orientation, clusterOutline } = options;
   return buildQuery({
     cycle,
     cycle_mode: cycle === undefined ? undefined : 'absolute',
@@ -101,6 +103,8 @@ function exportQuery(options: {
     include_table: includeTable === false ? false : undefined,
     // The server default is fam_x, so only the swap is sent.
     orientation: orientation === 'allele2_x' ? orientation : undefined,
+    // Likewise off: only an outline that draws something is sent.
+    cluster_outline: clusterOutline && clusterOutline !== 'off' ? clusterOutline : undefined,
   });
 }
 
@@ -335,9 +339,10 @@ export async function exportPdf(
   cycle?: number,
   resultRevision?: string,
   markerIds?: readonly string[],
-  orientation?: ScatterOrientation
+  orientation?: ScatterOrientation,
+  clusterOutline?: ClusterOutlineMode
 ): Promise<DownloadedFile> {
-  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, orientation });
+  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, orientation, clusterOutline });
   return fileFetch(`/api/data/${sid}/export/pdf${query}`);
 }
 
@@ -348,9 +353,10 @@ export async function exportXlsx(
   cycle?: number,
   resultRevision?: string,
   markerIds?: readonly string[],
-  orientation?: ScatterOrientation
+  orientation?: ScatterOrientation,
+  clusterOutline?: ClusterOutlineMode
 ): Promise<DownloadedFile> {
-  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, orientation });
+  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, orientation, clusterOutline });
   return fileFetch(`/api/data/${sid}/export/xlsx${query}`);
 }
 
@@ -692,9 +698,10 @@ export async function exportPptx(
   resultRevision?: string,
   markerIds?: readonly string[],
   includeTable?: boolean,
-  orientation?: ScatterOrientation
+  orientation?: ScatterOrientation,
+  clusterOutline?: ClusterOutlineMode
 ): Promise<DownloadedFile> {
-  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, includeTable, orientation });
+  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, includeTable, orientation, clusterOutline });
   return fileFetch(`/api/data/${sid}/export/pptx${query}`);
 }
 
@@ -705,9 +712,10 @@ export async function exportScatterZip(
   cycle?: number,
   resultRevision?: string,
   markerIds?: readonly string[],
-  orientation?: ScatterOrientation
+  orientation?: ScatterOrientation,
+  clusterOutline?: ClusterOutlineMode
 ): Promise<DownloadedFile> {
-  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, orientation });
+  const query = exportQuery({ cycle, useRox, background, resultRevision, markerIds, orientation, clusterOutline });
   return fileFetch(`/api/data/${sid}/export/scatter-png.zip${query}`);
 }
 

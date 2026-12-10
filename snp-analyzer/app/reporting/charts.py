@@ -10,6 +10,9 @@ import matplotlib.patches as mpatches
 from matplotlib import font_manager
 from matplotlib.figure import Figure
 
+from app.processing.genotype_vocab import dosage_of_label
+from app.reporting.cluster_outline import cluster_outlines
+
 
 # Non-genotype well categories. Fixed across ploidy, like the frontend's
 # WELL_TYPE_INFO.
@@ -146,6 +149,7 @@ def build_scatter_figure(
     legend_names: dict[str, str] | None = None, aspect: str | None = None,
     orientation: str = "fam_x",
     x_range: tuple[float, float] | None = None, y_range: tuple[float, float] | None = None,
+    cluster_outline: str = "off",
 ) -> Figure:
     """Build the scatter figure; the caller owns and must close it.
 
@@ -157,6 +161,8 @@ def build_scatter_figure(
     are always looked up by the canonical string. ``orientation`` is ``fam_x``
     (x = FAM, y = allele-2 dye) or ``allele2_x`` (axes swapped); ``x_label`` and
     ``y_label`` title the horizontal and vertical axis whichever data they hold.
+    ``cluster_outline`` is ``off``, ``hull`` or ``ellipse`` (app/reporting/cluster_outline.py):
+    a descriptive outline per call, never a decision boundary.
     """
     if orientation not in _ORIENTATIONS:
         raise ValueError(f"orientation must be one of {sorted(_ORIENTATIONS)}")
@@ -199,6 +205,8 @@ def build_scatter_figure(
         if xlim and ylim:
             ax.set_xlim(*xlim)
             ax.set_ylim(*ylim)
+            _draw_outlines(ax, groups, x_key, y_key, ploidy, cluster_outline,
+                           (xlim[1] - xlim[0], ylim[1] - ylim[0]))
         if groups or flat:
             # Below the plot, horizontal: never covers a point.
             ax.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.14), borderaxespad=0,
@@ -208,6 +216,32 @@ def build_scatter_figure(
         if len(points) <= _WELL_LABEL_LIMIT:
             _place_well_labels(fig, ax, points, x_key, y_key)
     return fig
+
+
+_OUTSIDE_COLOR = "#d97706"
+
+
+def _draw_outlines(ax, groups: dict[str, list], x_key: str, y_key: str, ploidy: int,
+                   mode: str, span: tuple[float, float]) -> None:
+    """Hull / 95 % ellipse per genotype call (NTC: dotted hull), under the
+    points; wells outside their call's ellipse get an open ring. Same rules as
+    the screen (frontend/src/lib/cluster-outline.ts)."""
+    if mode == "off":
+        return
+    selected = [
+        (gt, [(str(p.get("well", "")), float(p[x_key]), float(p[y_key])) for p in pts], gt == "NTC")
+        for gt, pts in groups.items() if gt == "NTC" or dosage_of_label(gt, ploidy) is not None
+    ]
+    result = cluster_outlines(selected, mode, span)
+    for outline in result.outlines:
+        color = genotype_color(outline.key, ploidy) or "#6b7280"
+        xs, ys = zip(*outline.ring)
+        ax.fill(xs, ys, color=color, alpha=0.08, zorder=1.5, linewidth=0)
+        ax.plot(xs, ys, color=color, linewidth=1.0, linestyle=":" if outline.dotted else "-", zorder=1.6)
+    if result.outside:
+        ax.scatter([o[2] for o in result.outside], [o[3] for o in result.outside], s=110, facecolors="none",
+                   edgecolors=_OUTSIDE_COLOR, linewidths=1.4, zorder=3,
+                   label=f"Outside 95% ellipse (n={len(result.outside)})")
 
 
 def render_scatter_png(points: list[dict], allele2_dye: str = "VIC", width: float | None = None, height: float | None = None, ploidy: int = 2, coordinate_basis: str = "normalized", **options) -> bytes:

@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useSessionStore } from '@/stores/session-store';
-import { useSettingsStore, type ScatterOrientation } from '@/stores/settings-store';
+import { useSettingsStore, type ClusterOutlineMode, type ScatterOrientation } from '@/stores/settings-store';
 import { useNavigationStore } from '@/stores/navigation-store';
 import { useAnalysisStore } from '@/stores/analysis-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -139,12 +139,14 @@ export type StoredExportKind = 'csv' | 'png' | 'pdf' | 'xlsx' | 'pptx' | 'zip';
 
 type ExportIdentity = { sessionId: string; entry: number; ownerId: string | undefined };
 type ExportConditions = ExportIdentity & { cycle: number | undefined; useRox: boolean; backgroundMode: BackgroundMode; revision: string };
-/** The chosen scatter orientation as trailing export arguments. The default
- *  (`fam_x`) is what the server assumes, so only the swap is passed on and the
- *  default request stays exactly as it was. */
-function orientationArg(): [orientation?: ScatterOrientation] {
-  const { scatterOrientation } = useSettingsStore.getState();
-  return scatterOrientation === 'allele2_x' ? [scatterOrientation] : [];
+/** The chosen scatter orientation and cluster outline as trailing export
+ *  arguments. The defaults (`fam_x`, `off`) are what the server assumes, so
+ *  only a change is passed on and the default request stays exactly as it was. */
+function orientationArg(): [orientation?: ScatterOrientation, clusterOutline?: ClusterOutlineMode] {
+  const { scatterOrientation, clusterOutline } = useSettingsStore.getState();
+  const orientation = scatterOrientation === 'allele2_x' ? scatterOrientation : undefined;
+  if (clusterOutline !== 'off') return [orientation, clusterOutline];
+  return orientation ? [orientation] : [];
 }
 function stillOwns(identity: ExportIdentity): boolean {
   return useSessionStore.getState().sessionId === identity.sessionId

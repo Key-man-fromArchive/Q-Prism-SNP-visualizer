@@ -33,6 +33,7 @@ class ExportOptions:
     cycle_mode: CycleMode = "legacy_latest"
     marker_ids: tuple[str, ...] | None = None
     orientation: str = "fam_x"
+    cluster_outline: str = "off"
 
 
 class MarkerLabel(BaseModel):
@@ -59,6 +60,8 @@ class ResultSnapshot:
     marker_labels: dict[str, MarkerLabel] = field(default_factory=dict)
     # Scatter axes of every figure: "fam_x" or "allele2_x".
     orientation: str = "fam_x"
+    # Descriptive outline per call on every figure: "off", "hull" or "ellipse".
+    cluster_outline: str = "off"
 
 
 @dataclass(frozen=True)
@@ -228,6 +231,7 @@ def capture_result_snapshot(
             {m.id: MarkerLabel(name=m.name, allele_labels=m.allele_labels)
              for m in deepcopy(marker_store.get(sid, []))},
             options.orientation,
+            options.cluster_outline,
         )
     return filter_snapshot(snapshot, options.marker_ids)
 
@@ -290,6 +294,7 @@ def filter_snapshot(snapshot: ResultSnapshot, marker_ids: tuple[str, ...] | None
         deepcopy(snapshot.protocol), snapshot.raw_filename, snapshot.passive_reference_label,
         {k: v.model_copy(deep=True) for k, v in snapshot.marker_labels.items() if k in selected},
         snapshot.orientation,
+        snapshot.cluster_outline,
     )
 
 
