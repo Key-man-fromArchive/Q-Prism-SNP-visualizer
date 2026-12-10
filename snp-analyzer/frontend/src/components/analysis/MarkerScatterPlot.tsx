@@ -40,6 +40,8 @@ import type { ScatterAspect } from "@/stores/settings-store";
 import { useSessionStore } from "@/stores/session-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { ScatterViewControls } from "./ScatterViewControls";
+import { ClusterOutlineNote } from "./ClusterOutlineNote";
+import { clusterOutlineTraces, outsideMarkerTrace, type OutlineGroup } from "@/lib/cluster-outline";
 import type {
   ChannelLabels,
   MarkerRegion,
@@ -152,6 +154,10 @@ export function MarkerScatterPlot({
   const editing = useSettingsStore((s) => s.scatterTool) === "edit";
   const expert = useSettingsStore((s) => s.expertMode);
   const scatterAspect = useSettingsStore((s) => s.scatterAspect);
+  const clusterOutline = useSettingsStore((s) => s.clusterOutline);
+  // See ScatterPlot.tsx: what the outline pass found, as strings so an
+  // unchanged result never re-renders.
+  const [outlineNote, setOutlineNote] = useState<{ tooFew: string; outside: string }>({ tooFew: "", outside: "" });
   const orientation = useSettingsStore((s) => s.scatterOrientation);
   const plateBounds = usePlateAxisBounds(sessionId || null);
   const hasNormalizationChannel = useSessionStore((s) => s.sessionInfo?.has_rox === true);
@@ -402,6 +408,7 @@ export function MarkerScatterPlot({
         y: pts.map((p) => at(p).y),
         mode: "markers",
         type: "scattergl",
+        ...(clusterOutline !== "off" ? { legendgroup: typeKey } : {}),
         name: `${plotlyText(markerCallLabel(typeKey, t, namedMarker))} (n=${pts.length})`,
         customdata: pts.map((p) => p.well),
         text: pts.map(
@@ -507,6 +514,25 @@ export function MarkerScatterPlot({
     const labels = channelLabels({ channel_labels: roleLabels ?? undefined }, allele2Dye);
     const suffix = normalizationApplied && labels.normalization ? ` / ${labels.normalization}` : "";
     const axes = axisRangeLayout(axisMode, lockAspect, orientBounds(bounds, orientation));
+
+    // Cluster outlines (lib/cluster-outline.ts), prepended: the NTC-handle
+    // drag restyles the LAST trace by index.
+    const plotBounds = orientBounds(bounds, orientation);
+    const spanX = plotBounds.xMax - plotBounds.xMin, spanY = plotBounds.yMax - plotBounds.yMin;
+    const span = lockAspect ? { x: Math.max(spanX, spanY), y: Math.max(spanX, spanY) } : { x: spanX, y: spanY };
+    const outlineGroups: OutlineGroup[] = [...typeGroups.entries()]
+      .filter(([key]) => key === "NTC" || dosageOfLabel(key, ploidy) !== null)
+      .map(([key, pts]) => ({
+        key,
+        color: chartCategory(key, ploidy, false).color,
+        control: key === "NTC",
+        points: pts.map((p) => ({ ...at(p), well: p.well })),
+      }));
+    const outlines = clusterOutlineTraces(outlineGroups, clusterOutline, span);
+    const outsideTrace = outsideMarkerTrace(outlines.outside, t.clusterOutlineOutside);
+    traces.unshift(...outlines.traces, ...(outsideTrace ? [outsideTrace] : []));
+    const tooFew = outlines.tooFew.map((key) => markerCallLabel(key, t, namedMarker)).join(", ");
+    const outside = outlines.outside.map((o) => o.well).join(", ");
     const famTitle = plotlyText(axisTitle(labels.fam, alleleNames?.fam, suffix));
     const allele2Title = plotlyText(axisTitle(labels.allele2, alleleNames?.allele2, suffix));
     const [xTitle, yTitle] = orientation === "allele2_x" ? [allele2Title, famTitle] : [famTitle, allele2Title];
@@ -557,6 +583,8 @@ export function MarkerScatterPlot({
     const ownerId = useAuthStore.getState().user?.id;
     const readText = cycleReadText(scatterProvenance?.cycle, readLabels, t);
     const publishExport = (element: HTMLDivElement) => {
+      // Set from the render callback, not the effect body (react-hooks/set-state-in-effect).
+      setOutlineNote((prev) => (prev.tooFew === tooFew && prev.outside === outside ? prev : { tooFew, outside }));
       if (token !== exportRender.current || !revision || !scatterProvenance
         || !ownsChartResult(entry, ownerId, revision)) return;
       const wells = scopedPoints.map(point => point.well).sort().join(',');
@@ -648,6 +676,7 @@ export function MarkerScatterPlot({
     axisMode,
     plateBounds,
     lockAspect,
+    clusterOutline,
     editing,
     expert,
     orientation,
@@ -866,6 +895,7 @@ export function MarkerScatterPlot({
         data-scatter-aspect={scatterAspect}
         style={{ width: "100%", ...scatterAspectVars(scatterAspect) }}
       />
+      <ClusterOutlineNote tooFew={outlineNote.tooFew} outside={outlineNote.outside} />
     </div>
   );
 }

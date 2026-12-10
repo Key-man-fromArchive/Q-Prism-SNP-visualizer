@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { PersistStorage } from 'zustand/middleware';
 import type { BackgroundMode } from '@/types/api';
+import type { ClusterOutlineMode } from '@/lib/cluster-outline';
 
 /** How the scatter plots range their axes.
  *  - `zero`   : legacy persisted name for the NTC-origin offset mode.
@@ -43,6 +44,10 @@ export type ScatterOrientation = 'fam_x' | 'allele2_x';
  *  just the marker on screen. */
 export type AxisScope = 'plate' | 'marker';
 
+/** Outline drawn around each displayed call on the scatter (lib/cluster-outline.ts).
+ *  Descriptive only; it never changes a call. Exports follow the same value. */
+export type { ClusterOutlineMode };
+
 interface SettingsState {
   useRox: boolean;
   backgroundMode: BackgroundMode;
@@ -51,6 +56,7 @@ interface SettingsState {
   scatterAspect: ScatterAspect;
   scatterOrientation: ScatterOrientation;
   axisScope: AxisScope;
+  clusterOutline: ClusterOutlineMode;
   /** True once `setAxisMode`/`setFixAxis` ran; see `defaults.axisModeChosen`. */
   axisModeChosen: boolean;
   /** Equal data-per-pixel on both axes. A fam-fraction is an ANGLE about the
@@ -96,6 +102,7 @@ interface SettingsState {
   setScatterTool: (v: ScatterTool) => void;
   setScatterAspect: (v: ScatterAspect) => void;
   setScatterOrientation: (v: ScatterOrientation) => void;
+  setClusterOutline: (v: ClusterOutlineMode) => void;
   setAxisScope: (v: AxisScope) => void;
   setLockAspect: (v: boolean) => void;
   setAxisRange: (r: { xMin: number; xMax: number; yMin: number; yMax: number }) => void;
@@ -131,6 +138,8 @@ const defaults = {
   scatterAspect: 'fill' as ScatterAspect,
   scatterOrientation: 'fam_x' as ScatterOrientation,
   axisScope: 'plate' as AxisScope,
+  // Off by default: existing users' plots do not change under them.
+  clusterOutline: 'off' as ClusterOutlineMode,
   // Whether the operator picked `axisMode` themselves. Until they do, the plot
   // chooses: NTC basis on a run with NTC wells, data fit on one without.
   axisModeChosen: false,
@@ -228,6 +237,7 @@ export const useSettingsStore = create<SettingsState>()(
       setScatterTool: (v) => set({ scatterTool: v }),
       setScatterAspect: (v) => set({ scatterAspect: v }),
       setScatterOrientation: (v) => set({ scatterOrientation: v }),
+      setClusterOutline: (v) => set({ clusterOutline: v }),
       setAxisScope: (v) => set({ axisScope: v }),
       setLockAspect: (v) => set({ lockAspect: v }),
       setAxisRange: ({ xMin, xMax, yMin, yMax }) =>

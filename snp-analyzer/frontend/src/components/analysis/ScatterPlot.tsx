@@ -17,7 +17,8 @@ import { ownsChartResult } from '@/lib/chart-export-owner';
 import { channelLabels, normalizationLabel } from "@/lib/channel-labels";
 import { AnalysisCardHeader } from "./AnalysisCardHeader";
 import { WELL_TYPE_INFO } from "@/lib/constants";
-import { genotypeClasses, labelByRatio, defaultRatioCuts } from "@/lib/genotype";
+import { genotypeClasses, labelByRatio, defaultRatioCuts, dosageOfLabel } from "@/lib/genotype";
+import { clusterOutlineTraces, outsideMarkerTrace, type OutlineGroup } from "@/lib/cluster-outline";
 import { chartCategory, callLabel, cycleReadText, chartPointState, chartStateText } from "@/lib/chart-semantics";
 import { plotlyText } from "@/lib/plotly-text";
 import { compactLegend, LEGEND_MARGIN_TOP, PLOTLY_MODEBAR, lightPlotColors } from "@/lib/plotly-theme";
@@ -33,6 +34,7 @@ import { visibleQualityPoint } from '@/lib/quality-display';
 import { useI18n } from "@/hooks/use-i18n";
 import { StatusState } from "@/components/shared/ui";
 import { ScatterViewControls } from "./ScatterViewControls";
+import { ClusterOutlineNote } from "./ClusterOutlineNote";
 import type { ScatterPoint } from "@/types/api";
 import { clientPoint, textCustomdata, type PlotlyAxis } from "@/lib/plot-coordinates";
 import { clearActiveChart, setActiveChart } from "@/lib/chart-export-registry";
@@ -171,6 +173,11 @@ export function ScatterPlot({ active = true, viewToggle }: ScatterPlotProps = {}
   const ploidy = useSettingsStore((s) => s.ploidy);
   const ntcThreshold = useSettingsStore((s) => s.ntcThreshold);
   const showBoundaryLines = useSettingsStore((s) => s.showBoundaryLines);
+  const clusterOutline = useSettingsStore((s) => s.clusterOutline);
+  // What the outline pass found that the operator should read: calls too
+  // small for an ellipse and wells outside their call's ellipse. Kept as a
+  // string pair so an unchanged result never re-renders.
+  const [outlineNote, setOutlineNote] = useState<{ tooFew: string; outside: string }>({ tooFew: "", outside: "" });
   const currentCycle = useSelectionStore((s) => s.currentCycle);
   const selectWell = useSelectionStore((s) => s.selectWell);
   const selectWells = useSelectionStore((s) => s.selectWells);
@@ -460,6 +467,8 @@ export function ScatterPlot({ active = true, viewToggle }: ScatterPlotProps = {}
         y: points.map((p) => at(p).y),
         mode: "markers",
         type: "scattergl",
+        // Ties the call's outline (lib/cluster-outline.ts) to its legend entry.
+        ...(clusterOutline !== "off" ? { legendgroup: typeKey } : {}),
         name: `${plotlyText(callLabel(typeKey, t))} (n=${points.length})`,
         customdata: points.map((p) => p.well),
         text: points.map((p) => {
@@ -612,6 +621,26 @@ export function ScatterPlot({ active = true, viewToggle }: ScatterPlotProps = {}
     });
 
     const axes = axisRangeLayout(axisMode, lockAspect, orientBounds(bounds, orientation));
+
+    // Cluster outlines: genotype calls, plus NTC as a dotted hull. Prepended,
+    // never appended -- the NTC-handle drag restyles the LAST trace by index.
+    const plotBounds = orientBounds(bounds, orientation);
+    const spanX = plotBounds.xMax - plotBounds.xMin, spanY = plotBounds.yMax - plotBounds.yMin;
+    const span = lockAspect ? { x: Math.max(spanX, spanY), y: Math.max(spanX, spanY) } : { x: spanX, y: spanY };
+    const outlineGroups: OutlineGroup[] = [...typeGroups.entries()]
+      .filter(([key]) => key === "NTC" || dosageOfLabel(key, ploidy) !== null)
+      .map(([key, points]) => ({
+        key,
+        color: chartCategory(key, ploidy, false).color,
+        control: key === "NTC",
+        points: points.map((p) => ({ ...at(p), well: p.well })),
+      }));
+    const outlines = clusterOutlineTraces(outlineGroups, clusterOutline, span);
+    const outsideTrace = outsideMarkerTrace(outlines.outside, t.clusterOutlineOutside);
+    traces.unshift(...(outlines.traces as Data[]), ...(outsideTrace ? [outsideTrace as Data] : []));
+    const tooFew = outlines.tooFew.map((key) => callLabel(key, t)).join(", ");
+    const outside = outlines.outside.map((o) => o.well).join(", ");
+
     const layout: Partial<Layout> = {
       xaxis: {
         title: { text: xLabel, font: axisTitleFont, standoff: 10 },
@@ -659,6 +688,8 @@ export function ScatterPlot({ active = true, viewToggle }: ScatterPlotProps = {}
     const ownerId = useAuthStore.getState().user?.id;
     const readText = cycleReadText(responseIdentity.cycle, readLabels, t);
     const publishExport = (element: HTMLDivElement) => {
+      // Set from the render callback, not the effect body (react-hooks/set-state-in-effect).
+      setOutlineNote((prev) => (prev.tooFew === tooFew && prev.outside === outside ? prev : { tooFew, outside }));
       if (token !== exportRender.current || !sessionId || !revision
         || !ownsChartResult(entry, ownerId, revision)) return;
       setActiveChart({ element, sessionId, resultRevision: revision,
@@ -771,6 +802,7 @@ export function ScatterPlot({ active = true, viewToggle }: ScatterPlotProps = {}
     fetchKey,
     currentCycle,
     dropSelectionOutline,
+    clusterOutline,
   ]);
 
   useEffect(() => () => { if (plotRef.current) clearActiveChart(plotRef.current); }, []);
@@ -1199,6 +1231,7 @@ export function ScatterPlot({ active = true, viewToggle }: ScatterPlotProps = {}
           </div>
         )}
       </div>
+      <ClusterOutlineNote tooFew={outlineNote.tooFew} outside={outlineNote.outside} />
     </div>
   );
 }

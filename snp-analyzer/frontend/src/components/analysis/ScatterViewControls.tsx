@@ -11,7 +11,8 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowLeftRight, Crosshair, Lock, Maximize2, MousePointer2, RotateCcw, SlidersHorizontal, Unlock } from "lucide-react";
 import { useI18n } from "@/hooks/use-i18n";
-import { useSettingsStore, type AxisMode, type AxisScope, type ScatterAspect } from "@/stores/settings-store";
+import { useSettingsStore, type AxisMode, type AxisScope, type ClusterOutlineMode, type ScatterAspect } from "@/stores/settings-store";
+import { CLUSTER_OUTLINE_MODES } from "@/lib/cluster-outline";
 import { normalizationLabel } from "@/lib/channel-labels";
 import { effectiveAxisMode, orientBounds, roundBound, type AxisBounds } from "@/lib/scatter-axes";
 import type { ChannelLabels } from "@/types/api";
@@ -133,6 +134,8 @@ export function ScatterViewControls({
   const setScatterAspect = useSettingsStore((s) => s.setScatterAspect);
   const orientation = useSettingsStore((s) => s.scatterOrientation);
   const setOrientation = useSettingsStore((s) => s.setScatterOrientation);
+  const clusterOutline = useSettingsStore((s) => s.clusterOutline);
+  const setClusterOutline = useSettingsStore((s) => s.setClusterOutline);
   const swapped = orientation === "allele2_x";
   const useRox = useSettingsStore((s) => s.useRox);
   const backgroundMode = useSettingsStore((s) => s.backgroundMode);
@@ -473,6 +476,25 @@ export function ScatterViewControls({
             <ArrowLeftRight size={14} aria-hidden="true" />
           </button>
         </div>
+
+        <div className="h-6 w-px bg-border" aria-hidden="true" />
+
+        {/* Hull / 95 % ellipse around each displayed call. Descriptive only
+            (lib/cluster-outline.ts); the title says so where it is chosen. */}
+        <select
+          data-testid="cluster-outline-select"
+          aria-label={t.clusterOutlineLabel}
+          title={t.clusterOutlineHint}
+          value={clusterOutline}
+          onChange={(event) => setClusterOutline(event.target.value as ClusterOutlineMode)}
+          className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-text"
+        >
+          {CLUSTER_OUTLINE_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {t.clusterOutlineLabel}: {mode === "off" ? t.clusterOutlineOff : mode === "hull" ? t.clusterOutlineHull : t.clusterOutlineEllipse}
+            </option>
+          ))}
+        </select>
       </div>
 
       {expert && <details data-testid="analysis-advanced-settings" className="analysis-advanced-settings">
