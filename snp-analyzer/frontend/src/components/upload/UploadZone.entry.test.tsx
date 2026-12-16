@@ -107,3 +107,9 @@ it('rejects a central drop whose combined size exceeds the shared total-size max
   expect(await screen.findByText(en.workspaceTotalTooLarge(MAX_TOTAL_MB))).toBeInTheDocument();
   expect(uploadFile).not.toHaveBeenCalled();
 });
+it('offers every file on an iPhone, where .eds would otherwise be greyed out', () => {
+  const ua = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)');
+  const view = render(<UploadZone />);
+  expect(view.container.querySelector('#file-input')).not.toHaveAttribute('accept');
+  ua.mockRestore();
+});

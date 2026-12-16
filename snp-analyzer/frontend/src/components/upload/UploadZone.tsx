@@ -9,6 +9,7 @@ import { RecentSessions } from './RecentSessions';
 import { FileWorkspaceTrigger } from './FileWorkspaceTrigger';
 import { runtimeAssetPath } from "@/lib/runtime-paths";
 import { runXmlUpload } from '@/lib/xml-upload';
+import { pickerAccept } from '@/lib/file-accept';
 import { useI18n } from "@/hooks/use-i18n";
 import { ArrowRight, BookOpen, ChevronDown, ChevronUp, CircleHelp, Download, Upload } from "lucide-react";
 import { ImportMappingWizard } from "@/components/upload/ImportMappingWizard";
@@ -478,7 +479,7 @@ export function UploadZone({ onGoToProject }: UploadZoneProps) {
           ref={fileInputRef}
           type="file"
           id="file-input"
-          accept={ACCEPTED_EXTENSIONS}
+          accept={pickerAccept(ACCEPTED_EXTENSIONS)}
           multiple
           hidden
           onChange={onFileChange}

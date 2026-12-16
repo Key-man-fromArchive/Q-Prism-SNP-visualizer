@@ -72,6 +72,17 @@ describe('FileWorkspaceDrawer', () => {
     api.getSessions.mockResolvedValue([]);
   });
 
+  it('offers every file on an iPhone, where .eds would otherwise be greyed out', async () => {
+    const ua = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)');
+    useFileWorkspaceStore.setState({ open: true });
+    renderWorkspace();
+    await screen.findByRole('dialog');
+    const inputs = document.querySelectorAll('input[type="file"]');
+    expect(inputs.length).toBeGreaterThan(0);
+    inputs.forEach((input) => expect(input).not.toHaveAttribute('accept'));
+    ua.mockRestore();
+  });
+
   it('uploads multiple files without replacing the active analysis', async () => {
     useSessionStore.getState().setSession('active', info('active', 'active.pcrd'));
     const activeSummary = {

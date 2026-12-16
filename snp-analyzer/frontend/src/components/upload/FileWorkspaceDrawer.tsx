@@ -21,6 +21,7 @@ import { useFileWorkspaceStore } from '@/stores/file-workspace-store';
 import { MAX_FILES_PER_DROP, MAX_TOTAL_MB, uploadLimitViolation } from '@/lib/upload-jobs';
 import { readableCopy } from '@/lib/read-upload-file';
 import { recoveryReason } from '@/lib/recovery-reason';
+import { pickerAccept } from '@/lib/file-accept';
 import type {
   ImportPreview,
   SessionListItem,
@@ -440,7 +441,7 @@ export function FileWorkspaceDrawer({ onOpenSession, onGoToProject }: FileWorksp
               <input
                 ref={inputRef}
                 type="file"
-                accept={ACCEPTED_EXTENSIONS}
+                accept={pickerAccept(ACCEPTED_EXTENSIONS)}
                 multiple
                 hidden
                 onChange={(event) => {
